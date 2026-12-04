@@ -7,11 +7,15 @@ Game boarding pass interaktif untuk TikTok LIVE. Viewer join → masuk antrean; 
 | join, 0 gift | EKONOMI | baris antre di ramp ekonomi |
 | ≥ 1 diamond gift | BISNIS | baris antre di depan lounge business |
 | ≥ 100 diamond | KRU KABIN | koridor di atas ramp business |
-| ≥ 500 diamond | PILOT / CO-PILOT | koridor di atas ramp ekonomi |
+| ≥ 500 diamond | PILOT / CO-PILOT | koridor di atas ramp ekonomi (maks. 2 orang; sisanya kru) |
 
 Coin di papan = nilai TikTok (diamond × 100). Naik kelas = pindah jalur dengan animasi masuk.
 
 Panduan pemasangan, OBS, dan cara mencari bug: **[PANDUAN.md](PANDUAN.md)**.
+
+## Siklus penerbangan
+
+50 kursi penuh → semua penumpang & petugas berjalan naik → pesawat terbang ke tujuan → reset ke 0 dengan tujuan & nomor penerbangan baru → boarding lagi. Waktu bisa diatur lewat env `BOARDING_MS` dan `TAKEOFF_MS`.
 
 ## Status
 

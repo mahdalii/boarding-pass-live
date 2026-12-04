@@ -26,7 +26,7 @@
     "electron-builder": "^26.18.0"
   },
   "productName": "Boarding Pass LIVE",
-  "version": "1.2.4",
+  "version": "1.3.0",
   "description": "Game boarding pass interaktif untuk TikTok LIVE",
   "main": "electron/main.cjs",
   "build": {

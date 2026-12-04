@@ -2,7 +2,7 @@
 
 ## 1. Pasang aplikasi
 
-File installer: `release/Boarding Pass LIVE Setup 1.0.0.exe`
+File installer: `release/Boarding-Pass-LIVE-Setup-1.3.0.exe`
 
 - Double-click → Next → pilih folder (default: `%LOCALAPPDATA%\Programs\Boarding Pass LIVE`) → Install.
 - Muncul shortcut **Boarding Pass LIVE** di Desktop & Start Menu.
@@ -58,7 +58,17 @@ Semua dihitung **kumulatif per sesi** (tier tertinggi dipegang, tidak bisa turun
 | Total diamond gift ≥ 100 | **KRU KABIN** (berjajar di koridor BUSINESS) |
 | Total diamond gift ≥ 500 | **PILOT / CO-PILOT** (berjajar di koridor ECONOMY) |
 
+| Total diamond gift ≥ 500 dan orang ke-3 dst | tetap **KRU KABIN** — pilot & co-pilot **maksimal 2** |
+
 Coin di papan = nilai rupiah TikTok (diamond × 100).
+
+### Siklus penerbangan
+1. **BOARDING** — FINAL CALL, penumpang join & berjalan masuk.
+2. **PENUH (50/50)** — banner boarding, semua penumpang + petugas berjalan naik ke pesawat.
+3. **TERBANG** — pesawat membesar lalu naik ke langit menuju negara tujuan.
+4. **RESET** — penumpang kosong kembali ke 0, tujuan & nomor penerbangan berganti, boarding baru mulai.
+
+Ada **petugas boarding pass** di meja ECONOMY dan BUSINESS.
 
 ## 4. Pembaruan otomatis
 

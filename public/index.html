@@ -134,6 +134,14 @@
   .staff-crew { position: absolute; right: 4.5%; top: 29%; display: flex; align-items: flex-end; justify-content: flex-end; gap: .25em; z-index: 3; pointer-events: none; }
   .staff-crew .person { --w: 2.1em; }
   .staff-crew .more-badge { position: static; margin-left: .2em; }
+  /* petugas boarding pass: satu di tiap meja check-in, memegang scanner */
+  .agent { position: absolute; bottom: -.9em; z-index: 5; display: flex; flex-direction: column; align-items: center; --w: 2.3em; pointer-events: none; }
+  .desk.eco .agent { right: 9%; } .desk.biz .agent { right: 8%; }
+  .agent .body { background: linear-gradient(180deg, #f5f2ea, #e2ddd0) !important; }
+  .agent .body::after { content: "▭"; color: #2fd39a; background: none !important; font-size: 9px; width: auto; right: -2px; bottom: 40%; }
+  .agent .hat { position: absolute; top: -.05em; width: 1.9em; height: .65em; border-radius: 99px 99px .15em .15em; background: #25314a; z-index: 2; box-shadow: 0 .1em 0 #cfd8e4; }
+  .agent .head { background: radial-gradient(circle at 50% 58%, #f1c7a5 0 70%, transparent 71%) , #c6cfdc; border-color: #fff; }
+  .agent .lbl { margin-top: .1em; font-size: .5em; font-weight: 800; letter-spacing: .06em; background: #25314a; color: #fff; padding: 0 .5em; border-radius: 99px; white-space: nowrap; }
   .person { position: relative; display: flex; flex-direction: column; align-items: center; }
   .person .head { width: var(--w, 2.7em); height: var(--w, 2.7em); border-radius: 50%; overflow: hidden; border: .14em solid #fff; background: #c6cfdc; box-shadow: 0 .12em 0 rgba(0,0,0,.15); }
   .person .head img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -153,6 +161,9 @@
   .queue { left: 1.5%; }
   .queue .person, .lounge .person { --w: 2em; flex: 0 0 auto; }
   .lane-person { transition: transform .7s cubic-bezier(.25,1,.4,1), opacity .4s; }
+  /* boarding: semua orang jalan naik ke badan pesawat lalu menghilang di pintu */
+  .lane-person.board-up { transition: all calc(var(--bd, 1.6s)) cubic-bezier(.5,.05,.6,1); transform: translateY(-190%) scale(.55); opacity: 0; z-index: 30 !important; }
+  .lane-person.board-up .body::before, .lane-person.board-up .body::after { animation: stepL .3s linear infinite; }
   .queue .person .body { background: linear-gradient(180deg, #7aa6d9, #5d87bd); }
   .queue .person:nth-child(3n) .body { background: linear-gradient(180deg, #8dbd8f, #6b9f6e); }
   .queue .person:nth-child(3n+2) .body { background: linear-gradient(180deg, #d7a7c8, #bf86ad); }
@@ -160,14 +171,47 @@
   .queue .more { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
   @keyframes walkIn { 0% { transform: translate(-250%, 40%) scale(.45); opacity: 0; } 55% { opacity: 1; } 75% { transform: translate(0, -18%) scale(1.04); } 100% { transform: none; } }
   .lane-person.walk { animation: walkIn .9s cubic-bezier(.3,1.3,.4,1) both; }
+  /* kaki berayun bolak-balik = langkah; dipakai saat berjalan & saat antre maju */
+  @keyframes stepL { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } }
+  @keyframes stepR { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-16deg); } }
+  @keyframes sway { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.06em); } }
+  .person .body::before, .person .body::after { transform-origin: 50% 0; }
+  .lane-person.strolling .body::before, .lane-person.strolling .body::after { animation: stepL .42s ease-in-out infinite; }
+  .lane-person.strolling .body::after { animation-name: stepR; }
+  .lane-person.strolling .body { animation: sway .42s ease-in-out infinite; }
 
   /* business: sit on sofas at right */
+  body[data-stage="full"] .lounge .sofa { opacity: 0; }
   .lounge { right: 1.5%; }
   .lounge .sofa { position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: #c99a63; border-radius: .7em .7em .45em .45em; box-shadow: inset 0 -.4em 0 #a87b47; z-index: -1; }
   .lounge .person .body { background: linear-gradient(180deg, #f6d27a, #e6b446); }
   .lounge .person .seat { font-size: .52em; font-weight: 800; color: #4a3000; }
   .more { position: absolute; bottom: -.3em; right: 4%; z-index: 5; font-size: .6em; font-weight: 800; color: #4a3000; }
 
+  /* ── Animasi pesawat terbang ── */
+  .takeoff { position: absolute; inset: 0; z-index: 40; display: none; overflow: hidden; background: linear-gradient(180deg, #8ec9e8, #cfe8f6 55%, #e9f4fa); }
+  .takeoff.show { display: block; }
+  .takeoff .to-plane { position: absolute; left: -30%; top: 26%; width: 62%; transition: transform 1.2s ease-in, left 1.2s ease-in, width 1.2s ease-in; }
+  .takeoff.fly .to-plane { left: 34%; width: 48%; transform: translateY(-8%) scale(1.05); }
+  /* pesawat besar di tengah menunggu, lalu menyusut & naik ke langit */
+  .takeoff.away .to-plane { left: 120%; width: 96%; transform: translateY(-26%) rotate(-9deg); transition: all 2.6s cubic-bezier(.5,0,.8,.6); }
+  .takeoff .to-cloud { position: absolute; border-radius: 50%; background: rgba(255,255,255,.85); filter: blur(2px); }
+  .takeoff .c1 { width: 30%; height: 12%; left: -40%; top: 56%; } .takeoff .c2 { width: 22%; height: 9%; left: -55%; top: 40%; } .takeoff .c3 { width: 36%; height: 14%; left: -70%; top: 66%; }
+  .takeoff.away .to-cloud { animation: cloudFwd 2.8s linear forwards; }
+  @keyframes cloudFwd { to { transform: translateX(260%); } }
+  .takeoff .to-text { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-family: var(--display); font-weight: 700; font-size: 1.2em; letter-spacing: .12em; color: var(--ink); opacity: 0; transition: opacity .5s; }
+  .takeoff.fly .to-text { opacity: 1; }
+
+
+  /* fase pesawat: menunggu -> penuh masuk kabin -> terbang -> kosong kembali */
+  body[data-stage="flying"] #scenePlane, body[data-stage="reset"] #scenePlane { opacity: 0; }
+  #scenePlane { transition: opacity .9s ease; }
+  .to-big { display: none; }
+  .takeoff.show .to-big { display: block; position: absolute; left: 50%; top: 60%; width: 150%; transform: translate(-50%,-50%); transition: all 2.6s cubic-bezier(.55,0,.75,.5); opacity: 1; }
+  .takeoff.away .to-big { transform: translate(-50%,-110%) scale(.16); opacity: 0; }
+  body[data-stage="full"] .queue .person .body, body[data-stage="full"] .lounge .person .body { transition: opacity 1.2s .9s; opacity: 0; }
+  body[data-stage="full"] .lane-person.board-up .body::before, body[data-stage="full"] .lane-person.board-up .body::after { animation: stepL .3s linear infinite; }
+  body[data-stage="full"] .lane-person.board-up .body::after { animation-name: stepR; }
   .empty-note { position: absolute; left: 4%; bottom: 6%; font-size: .62em; font-weight: 800; letter-spacing: .1em; color: rgba(255,255,255,.7); z-index: 4; }
 
   /* ── Legend ───────────────────────────────────────────────── */
@@ -232,7 +276,7 @@
   <section class="scene">
     <div class="window"></div>
     <div class="flowers"></div>
-    <div class="plane">
+    <div class="plane" id="scenePlane">
       <svg viewBox="0 0 300 110"><path d="M18 62 C40 44 98 36 150 36 C210 36 262 42 286 54 C292 57 290 66 282 68 L214 74 C160 82 90 82 40 74 C22 71 10 68 18 62 Z" fill="#fff" stroke="#cfd8e4" stroke-width="2"/><path d="M96 40 L72 8 L88 6 L128 34 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M206 40 L230 12 L246 14 L226 42 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M22 60 C60 50 120 46 200 48" stroke="#e4574a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 66 C60 58 120 56 190 58" stroke="#3d6fc4" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="262" cy="52" r="4" fill="#25314a"/><circle cx="170" cy="48" r="3" fill="#25314a"/><circle cx="130" cy="48" r="3" fill="#25314a"/></svg>
     </div>
     <div class="tarmac"></div>
@@ -243,13 +287,23 @@
     <div class="lane-title biz">BUSINESS</div>
 
     <div class="desks">
-      <div class="desk eco">ECONOMY<small>CHECK-IN</small></div>
-      <div class="desk biz">BUSINESS<small>LOUNGE</small></div>
+      <div class="desk eco">ECONOMY<small>CHECK-IN</small>
+        <div class="agent eco" title="Petugas boarding pass - Ekonomi"><span class="hat"></span><div class="head" style="background-image:none"></div><div class="body"></div><span class="lbl">PETUGAS</span></div>
+      </div>
+      <div class="desk biz">BUSINESS<small>LOUNGE</small>
+        <div class="agent biz" title="Petugas boarding pass - Bisnis"><span class="hat"></span><div class="head" style="background-image:none"></div><div class="body"></div><span class="lbl">PETUGAS</span></div>
+      </div>
     </div>
 
     <div class="staff" id="staffLeft"></div>
     <div class="staff-crew" id="staffDesk"></div>
 
+    <div class="takeoff" id="takeoff" aria-hidden="true">
+      <div id="toBig"></div>
+      <div class="to-plane" id="toPlane"><svg viewBox="0 0 300 110"><path d="M18 62 C40 44 98 36 150 36 C210 36 262 42 286 54 C292 57 290 66 282 68 L214 74 C160 82 90 82 40 74 C22 71 10 68 18 62 Z" fill="#fff" stroke="#cfd8e4" stroke-width="2"/><path d="M96 40 L72 8 L88 6 L128 34 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M206 40 L230 12 L246 14 L226 42 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M22 60 C60 50 120 46 200 48" stroke="#e4574a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 66 C60 58 120 56 190 58" stroke="#3d6fc4" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="262" cy="52" r="4" fill="#25314a"/><circle cx="170" cy="48" r="3" fill="#25314a"/><circle cx="130" cy="48" r="3" fill="#25314a"/></svg></div>
+      <div class="to-cloud c1"></div><div class="to-cloud c2"></div><div class="to-cloud c3"></div>
+      <div class="to-text" id="toText">TERBANG MENUJU …</div>
+    </div>
     <div class="queue" id="queue"></div>
     <div class="empty-note" id="emptyNote">MENUNGGU PENUMPANG…</div>
     <div class="lounge" id="lounge">
@@ -275,7 +329,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const MAX_Q = 10, MAX_LOUNGE = 8, MAX_STAFF = 3;
+  const MAX_Q = 10, MAX_LOUNGE = 8, MAX_STAFF = 3, MAX_PILOT = 2;
+  // fase siklus dari server: boarding | full (BOARDING) | takeoff
+  let phase = 'boarding', lastFlightNo = null;
 
   // avatar: URL TikTok lewat proxy server (CDN TikTok menolak hotlink/Referer asing)
   const avatarSrc = (p) => p && p.avatar ? '/avatar?u=' + encodeURIComponent(p.avatar) : '';
@@ -288,7 +344,8 @@
     return `<div class="person ${cls}" title="${esc(p.name)}">${head(p)}<div class="body"></div></div>`;
   }
   // render list once by id; orang yang baru pertama kali muncul mendapat class "walk"
-  const seen = new Set();
+  // kelas .walk hanya sekali per orang (tidak hilang saat render ulang)
+  const walking = new Set();
   function paintLane(el, list, extra) {
     if (!el.querySelector('.more')) el.insertAdjacentHTML('beforeend', '<div class="more"></div>');
     const m = el.querySelector('.more');
@@ -325,9 +382,11 @@
       }
       n.style.zIndex = 20 - i;
       n.style.zoom = k.toFixed(3);
-      n.className = 'person lane-person' + (seen.has(p.key || p.id) ? '' : ' walk');
-      seen.add(p.key || p.id);
+      const fresh = !walking.has(p.key || p.id);
+      if (fresh) walking.add(p.key || p.id);
+      n.className = 'person lane-person' + (fresh ? ' walk' : '');
       n.querySelector('.seat').textContent = p.seat || '—';
+      if (phase === 'full') n.classList.add('board-up', 'strolling');
       n.title = `${p.name} · ${p.seat || '—'}`;
       el.append(n);
     }
@@ -342,8 +401,20 @@
   let state = null;
 
   function render(st) {
-    state = st;
     const { flight, counts, boarded, totalCoins } = st;
+    state = st; // setelah destructure: nama state merujuk data baru
+    // halaman dimuat ulang di tengah siklus: pulihkan tampilan fase
+    if (st.phase) phase = st.phase;
+    if (st.flightNo !== lastFlightNo) {
+      lastFlightNo = st.flightNo;
+      // penerbangan baru mulai: orang dari penerbangan sebelumnya sudah pergi
+      if (st.phase === 'boarding') { walking.clear(); document.body.dataset.stage = 'new'; }
+      if (st.phase === 'full') setTimeout(() => setBoardUp(true), 80);
+    }
+    // snapshot yang tiba setelah fase takeoff tidak boleh menelan panggung terbang
+    clearTimeout(stageTimer);
+    stageTimer = setTimeout(() => { if (st.phase === 'full' && phase === 'full') document.body.dataset.stage = 'full'; }, 0);
+    if (st.phase === 'full' && phase === 'full') document.body.dataset.stage = 'full';
 
     // label mode: DEMO = viewer palsu, LIVE = TikTok asli, STANDBY = tidak tersambung
     const tag = $('#modeTag');
@@ -351,12 +422,12 @@
     if (modeLabel) { tag.textContent = modeLabel; tag.dataset.mode = st.mode; tag.hidden = false; }
 
     const dest = $('#dest');
-    if (dest.dataset.dest !== flight.dest) {
+    if (dest && dest.dataset.dest !== flight.dest) {
       dest.dataset.dest = flight.dest;
       dest.innerHTML = flight.dest.split('').map(c => `<span>${esc(c)}</span>`).join('');
     }
     $('#flight').textContent = flight.code; $('#gate').textContent = flight.gate;
-    $('#callFlight').textContent = flight.code; $('#callDest').textContent = flight.dest; $('#callGate').textContent = flight.gate;
+    for (const [id, v] of [['callFlight', flight.code], ['callDest', flight.dest], ['callGate', flight.gate]]) { const n = document.getElementById(id); if (n) n.textContent = v; }
     $('#boarded').textContent = boarded; $('#cap').textContent = '/' + flight.cap;
     $('#seatCount').textContent = boarded + '/' + flight.cap;
     const pct = Math.min(100, (boarded / flight.cap) * 100);
@@ -369,7 +440,8 @@
     for (const p of st.players) (by[p.tier] || by.ekonomi).push(p);
 
     // staf: pilot berjajar di koridor ekonomi (kokpit), kru di koridor business. tertinggi dulu.
-    const pilots = [...by.pilot].sort((a, b) => b.coins - a.coins);
+    // pilot & co-pilot hanya 2 (batas juga ditegakkan server)
+    const pilots = [...by.pilot].sort((a, b) => b.diamonds - a.diamonds || a.joinedAt - b.joinedAt).slice(0, MAX_PILOT);
     const crew = [...by.crew].sort((a, b) => b.coins - a.coins);
     const staffCol = (list, cls) => list.slice(0, MAX_STAFF).map(p => staffPerson(p, cls)).join('')
       + (list.length > MAX_STAFF ? `<span class="more-badge">+${list.length - MAX_STAFF}</span>` : '');
@@ -380,9 +452,11 @@
     const eco = [...by.ekonomi].sort((a, b) => a.joinedAt - b.joinedAt).slice(-MAX_Q);
     // bisnis: tunggu di depan lounge, urut coin tertinggi paling depan.
     const biz = [...by.bisnis].sort((a, b) => b.coins - a.coins).slice(0, MAX_LOUNGE);
-    paintLane($('#queue'), eco, by.ekonomi.length - MAX_Q);
-    paintLane($('#lounge'), biz, by.bisnis.length - MAX_LOUNGE);
-    $('#emptyNote').style.display = eco.length ? 'none' : 'grid';
+    // BOARDING: pesawat sudah penuh, semua orang naik. Antrean tidak dikosongkan oleh join baru.
+    const exceedsCap = boarded >= flight.cap;
+    if (!(phase === 'full' && exceedsCap)) { paintLane($('#queue'), eco, by.ekonomi.length - MAX_Q); paintLane($('#lounge'), biz, by.bisnis.length - MAX_LOUNGE); }
+    const note = $('#emptyNote');
+    if (note) note.style.display = eco.length || exceedsCap ? 'none' : 'grid';
 
     for (const li of $$('.legend li')) li.classList.toggle('hit', counts[li.dataset.tier] > 0);
     // ukuran huruf tujuan menyesuaikan lebar
@@ -399,6 +473,59 @@
     setTimeout(() => d.remove(), 6000);
   }
 
+  // ── Siklus penerbangan (fase dikirim server) ────────────────────────────
+  // full    : semua orang jalan naik ke pesawat + banner BOARDING
+  // takeoff : pesawat terbang menjauh, lalu server reset ke nol & tujuan berganti
+  let takeoffTimers = [];
+  function setBoardUp(on) {
+    const people = $$('.lane-person');
+    const dur = on ? Math.min(2.2, 1.1 + people.length * 0.035) : 0;
+    people.forEach((n, i) => {
+      n.style.setProperty('--bd', dur + 's');
+      n.style.transitionDelay = on ? (i * 0.04) + 's' : '0s';
+      n.classList.toggle('board-up', on);
+      n.classList.toggle('strolling', on);
+    });
+    $$('.staff .person, .staff-crew .person, .agent').forEach((n) => {
+      n.style.transition = on ? 'transform ' + dur + 's ease-in, opacity ' + dur + 's ease-in' : '';
+      n.style.transform = on ? 'translateY(-260%) scale(.5)' : '';
+      n.style.opacity = on ? '0' : '';
+    });
+  }
+  const callTxt = () => document.querySelector('.call .txt');
+  function setCall(html) { const n = callTxt(); if (n) n.innerHTML = html; }
+  // fase panggung (body[data-stage]): boarding | full | flying | reset | new
+  let flyTimer = 0, backTimer = 0, stageTimer = 0;
+  function onPhase(m) {
+    phase = m.phase;
+    if (phase === 'full') {
+      setTimeout(() => setBoardUp(true), 80);
+      document.body.dataset.stage = 'full';
+    } else if (phase === 'takeoff') {
+      clearTimeout(backTimer); clearTimeout(stageTimer);
+      $('#toText').textContent = 'TERBANG MENUJU ' + (m.dest || state?.flight?.dest || '');
+      $('#takeoff').classList.add('show', 'fly');
+      document.body.dataset.stage = 'flying';
+      clearTimeout(flyTimer);
+      flyTimer = setTimeout(() => {
+        const c = $('#scenePlane svg').cloneNode(true); c.classList.add('to-big');
+        $('#toBig').replaceChildren(c);
+      }, 30);
+    } else if (phase === 'boarding') {
+      clearTimeout(flyTimer);
+      // pesawat sudah di langit; tutup setelah animasi, lalu tandai siap boarding baru
+      $('#takeoff').classList.add('away');
+      document.body.dataset.stage = 'reset';
+      backTimer = setTimeout(() => {
+        $('#takeoff').classList.remove('show', 'fly', 'away');
+        $('#toBig').replaceChildren();
+        setBoardUp(false);
+        document.body.dataset.stage = 'new';
+      }, 2600);
+      // banner FINAL CALL kembali normal; flight/tujuan/gate diisi render()
+      const n = callTxt(); if (n) n.innerHTML = '🔔 FINAL CALL · flight <b id="callFlight"></b> to <b id="callDest"></b> · gate <b id="callGate"></b>';
+    }
+  }
   function fail(err) {
     const b = $('#boom');
     $('#boomMsg').textContent = (err && (err.stack || err.message)) || String(err);
@@ -471,9 +598,11 @@
       ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
     } catch (e) { fail(e); return; }
     ws.onmessage = (ev) => {
+      // satu pesan rusak tidak boleh mematikan handler: tangkap, tampilkan, lanjut
       try {
         const m = JSON.parse(ev.data);
         if (m.type === 'snapshot') return render(m.state);
+        if (m.type === 'phase') return onPhase(m);
         if (m.type === 'join') {
           const p = m.player;
           toast(`${head(p)}<span><b>CHECK-IN</b> ${esc(p.name)} · ${esc(m.tier.label)}</span>`);

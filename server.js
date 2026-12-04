@@ -24,12 +24,39 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // App (Electron) mengirim PORT lewat env; jalur CLI tetap bekerja.
 export function startServer({ port = Number(process.env.PORT || 3000), user = null, demo = false } = {}) {
   const PORT = port;
-  const FLIGHT = {
+  let FLIGHT = {
     code: process.env.FLIGHT || 'SL 753',
     gate: process.env.GATE || 'A8',
     dest: process.env.DEST || 'SEOUL',
     cap: Number(process.env.CAPACITY || 50),
   };
+  // Rotasi kota tujuan tiap penerbangan selesai.
+  const ROUTES = (process.env.DEST_LIST || 'SEOUL,JAKARTA,TOKYO,DUBAI,SINGAPORE,BANGKOK')
+    .split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+  let routeIdx = Math.max(0, ROUTES.indexOf(FLIGHT.dest));
+
+  // Siklus: boarding -> (penuh) boardingFull -> takeoff -> reset & tujuan baru.
+  // boardingFull = "BOARDING" (semua jalan naik ke pesawat), takeoff = pesawat terbang.
+  const BOARDING_MS = Number(process.env.BOARDING_MS || 12000);
+  const TAKEOFF_MS = Number(process.env.TAKEOFF_MS || 9000);
+  let phase = 'boarding';   // boarding | full | takeoff
+  let phaseUntil = 0;       // waktu (ms) fase full berakhir
+  let flightNo = 0;
+  let cycleTimer = null;
+
+  // Pilot & co-pilot hanya 2 orang; kelebihannya turun jadi KRU KABIN.
+  const MAX_PILOT = 2;
+  // Terapkan batas ke semua pemain (dipanggil sebelum membaca tier)
+  function enforcePilotCap() {
+    const pilots = [...players.values()]
+      .filter((p) => tierFor(p.diamonds, p.gifts).key === 'pilot')
+      .sort((a, b) => b.diamonds - a.diamonds || a.joinedAt - b.joinedAt);
+    pilots.forEach((p, i) => { p.tier = i < MAX_PILOT ? 'pilot' : 'crew'; });
+    for (const p of players.values()) {
+      const want = tierFor(p.diamonds, p.gifts).key;
+      if (want !== 'pilot') p.tier = want;
+    }
+  }
 
   // ─── Tier ────────────────────────────────────────────────────────────────
   const TIERS = [
@@ -74,6 +101,7 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
   }
 
   function addGift({ id, name, avatar, diamond, repeat, price }) {
+    if (phase !== 'boarding') return { player: players.get(String(id)) || { id, name, coins: 0 }, promoted: false, tier: TIERS[3], ignored: true };
     const p = upsertViewer({ id, name, avatar });
     const before = tierFor(p.diamonds, p.gifts).key;
     const n = Math.max(1, Number(repeat) || 1);
@@ -85,15 +113,19 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
     if (before !== after.key && !p.seat) p.seat = seatFor(after.key);
     const promoted = before !== after.key;
     if (promoted) p.promotedAt = Date.now();
-    return { player: p, promoted, tier: after };
+    enforcePilotCap();
+    return { player: p, promoted, tier: TIERS.find((t) => t.key === p.tier) };
   }
 
   function gameState() {
+    enforcePilotCap();
     const counts = { pilot: 0, crew: 0, bisnis: 0, ekonomi: 0 };
     let coins = 0;
     for (const p of players.values()) { counts[p.tier]++; coins += p.coins; }
     return {
       mode: isDemo() ? 'DEMO' : (user ? 'LIVE' : 'STANDBY'),
+      phase, flightNo,
+      phaseLeft: phase === 'full' ? Math.max(0, phaseUntil - Date.now()) : 0,
       // status koneksi TikTok untuk bar kontrol di jendela aplikasi
       tiktok: isDemo() ? null : { ok: !!tiktok.ok, user: user ? String(user).replace(/^@/, '') : '', error: tiktok.ok ? '' : (tiktok.error || 'menghubungkan…') },
       flight: FLIGHT,
@@ -242,12 +274,56 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
   };
   const pushJoin = (p) => {
     broadcast({ type: 'join', player: p, tier: tierFor(p.diamonds, p.gifts) });
-    broadcast({ type: 'snapshot', state: gameState() });
+    afterChange();
   };
   const pushGift = (res, giftName, repeat) => {
     broadcast({ type: 'gift', player: res.player, tier: res.tier, promoted: res.promoted, giftName, repeat });
-    broadcast({ type: 'snapshot', state: gameState() });
+    afterChange();
   };
+  const afterChange = () => {
+    broadcast({ type: 'snapshot', state: gameState() });
+    checkFull();
+  };
+
+  // ── Siklus penerbangan ──────────────────────────────────────────────────
+  // Satu siklus hanya boleh berjalan sekali (join/gift paralel bisa masuk bersamaan).
+  let cycleBusy = false;
+  function checkFull() {
+    if (cycleBusy || phase !== 'boarding' || players.size < FLIGHT.cap) return;
+    cycleBusy = true;
+    phase = 'full';
+    phaseUntil = Date.now() + BOARDING_MS;
+    console.log('[flight] ' + FLIGHT.code + ' penuh (' + players.size + ') -> BOARDING');
+    broadcast({ type: 'phase', phase, ms: BOARDING_MS, flightNo });
+    broadcast({ type: 'snapshot', state: gameState() });
+    clearTimeout(cycleTimer);
+    cycleTimer = setTimeout(depart, BOARDING_MS);
+  }
+  function depart() {
+    if (phase !== 'full') return;
+    phase = 'takeoff';
+    broadcast({ type: 'phase', phase: 'takeoff', ms: TAKEOFF_MS, flightNo, dest: FLIGHT.dest });
+    broadcast({ type: 'snapshot', state: gameState() });
+    clearTimeout(cycleTimer);
+    cycleTimer = setTimeout(resetFlight, TAKEOFF_MS);
+  }
+  function resetFlight() {
+    // kembali ke nol: penumpang lama sudah berangkat
+    players.clear();
+    phase = 'boarding';
+    for (const k of Object.keys(seatSeq)) seatSeq[k] = 0;
+    flightNo++;
+    routeIdx = (routeIdx + 1) % ROUTES.length;
+    const dest = ROUTES[routeIdx] || FLIGHT.dest;
+    FLIGHT = { ...FLIGHT, dest, code: 'SL ' + (700 + ((flightNo * 37) % 280)) };
+    phase = 'boarding';
+    phaseUntil = 0;
+    cycleBusy = false;
+    console.log('[flight] reset -> ' + FLIGHT.code + ' ke ' + dest);
+    broadcast({ type: 'phase', phase: 'boarding', flightNo, flight: FLIGHT });
+    broadcast({ type: 'snapshot', state: gameState() });
+    checkFull();
+  }
 
   // ─── Demo source ─────────────────────────────────────────────────────────
   // Foto wajah asli (bukan inisial) supaya pratinjau sama dengan live.
@@ -269,9 +345,12 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
       const id = 'demo-' + slot;
       const name = names[slot % names.length] + (slot >= names.length ? ' ' + (Math.floor(slot / names.length) + 1) : '');
       const avatar = demoAvatars(slot);
+      if (phase === 'takeoff') { timer = setTimeout(tick, 700); return; } // penuh/terbang: tunda
       const r = Math.random();
       const existing = players.get(id);
-      if (r < 0.42 || !existing) {
+      const remaining = FLIGHT.cap - players.size;
+      const fillBias = remaining <= 12 ? 0.8 : 0.42;
+      if (r < fillBias || !existing) {
         const p = upsertViewer({ id, name, avatar });
         if (!p.seat) p.seat = seatFor(p.tier);
         pushJoin(p);
@@ -284,7 +363,8 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
         pushGift(res, gift, 1);
       }
       i++;
-      timer = setTimeout(tick, 900 + Math.random() * 1600);
+      const gap = FLIGHT.cap - players.size <= 12 ? 350 + Math.random() * 500 : 900 + Math.random() * 1600;
+      timer = setTimeout(tick, gap);
     };
     tick();
     return () => clearTimeout(timer);
@@ -381,6 +461,8 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
     tiktok = { ok: false, error: 'menunggu' };
 
     // 2. kosongkan state (viewer dari sesi lama tidak boleh tersisa)
+    clearTimeout(cycleTimer);
+    phase = 'boarding'; phaseUntil = 0;
     players.clear();
     for (const k of Object.keys(seatSeq)) seatSeq[k] = 0;
 
@@ -407,6 +489,7 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
     close() {
       return new Promise((ok) => {
         if (stopDemo) stopDemo();
+        clearTimeout(cycleTimer);
         try { tiktok.conn?.disconnect?.(); } catch {}
         for (const ws of clients) ws.terminate();
         wss.close();
