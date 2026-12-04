@@ -12,6 +12,18 @@ File installer: `release/Boarding Pass LIVE Setup 1.0.0.exe`
 
 Saat dibuka, aplikasi langsung menampilkan layar game 9:16. Default mode = **Simulasi** (viewer palsu dengan foto asli, untuk uji tampilan).
 
+### Bar kontrol mode (di jendela aplikasi)
+
+Di bagian **atas jendela** ada bar kontrol:
+
+| Bagian | Fungsi |
+|---|---|
+| 🟡/🟢/🔴 titik + teks | status mode sekarang + status koneksi TikTok |
+| Tombol **SIMULASI / LIVE** | ON/OFF mode. Klik = pindah mode; antrean & viewer dari mode lama dikosongkan |
+| **Sambung TikTok…** | buka form username + API key |
+
+Bar ini **tidak muncul di OBS** — OBS membaca alamat `http://localhost:3000` tanpa parameter aplikasi, jadi rekaman tetap bersih.
+
 Alamat server lokal: **http://localhost:3000** (kalau 3000 sudah dipakai, aplikasi otomatis pakai 3001, 3002, …).
 
 ### OBS
@@ -28,7 +40,7 @@ Saat ini koneksi ke TikTok LIVE membutuhkan **sign server (Euler Stream API key)
 2. Isi **Username TikTok** (tanpa `@`) dan **API Key Euler Stream**.
 3. Klik **Simpan & Sambung**. Aplikasi otomatis pindah ke mode live dan reload tampilan.
 
-**Ganti mode kapan saja:** menu **Mode → Simulasi (viewer palsu)** / **Mode → Live TikTok**.
+**Ganti mode kapan saja:** tombol **SIMULASI / LIVE** di bar kontrol atas, atau menu **Mode**.
 
 Label di layar menunjukkan mode saat ini: 🟡 MODE SIMULASI, 🟢 LIVE TIKTOK, 🔴 TIDAK TERSAMBUNG.
 Status koneksi detail ada di **Cari bug → DevTools → Console** (`[tiktok] tersambung…` / `[tiktok] error…`).

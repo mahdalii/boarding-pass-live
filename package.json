@@ -12,7 +12,8 @@
     "app": "node electron/start.cjs",
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --win dir",
-    "test": "node test/tier.test.mjs"
+    "test": "node test/tier.test.mjs",
+    "test:mode": "node test/mode.test.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
@@ -25,7 +26,7 @@
     "electron-builder": "^26.18.0"
   },
   "productName": "Boarding Pass LIVE",
-  "version": "1.1.1",
+  "version": "1.2.4",
   "description": "Game boarding pass interaktif untuk TikTok LIVE",
   "main": "electron/main.cjs",
   "build": {

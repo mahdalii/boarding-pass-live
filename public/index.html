@@ -25,6 +25,21 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2333; font-family: var(--font); color: var(--ink); }
 
+  /* ── Kontrol mode (HANYA di jendela aplikasi; OBS membuka URL tanpa ?app=1) ── */
+  .ctrl { position: fixed; left: 0; right: 0; top: 0; z-index: 90; display: none; align-items: center; gap: 8px; padding: 6px 10px; background: #161e2c; color: #fff; font: 700 12px/1.2 "Segoe UI", system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  body.app .ctrl { display: flex; }
+  body.app .screen { top: 34px; bottom: 0; height: auto; }
+  .ctrl .dot { width: 8px; height: 8px; border-radius: 50%; background: #ffb020; flex: 0 0 auto; }
+  .ctrl[data-mode="LIVE"] .dot { background: #2fd39a; }
+  .ctrl[data-mode="STANDBY"] .dot { background: #ff5a4d; }
+  .ctrl .state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfd8e4; }
+  .ctrl .state b { color: #fff; }
+  .ctrl .switch { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 99px; background: #26314a; border: 0; color: #fff; font: inherit; cursor: pointer; }
+  .ctrl .switch .knob { width: 16px; height: 16px; border-radius: 50%; background: #ffb020; transition: transform .25s, background .25s; }
+  .ctrl .switch[aria-checked="true"] .knob { background: #2fd39a; }
+  .ctrl .btn { background: #2b3a5c; color: #fff; border: 0; border-radius: 6px; padding: 4px 9px; font: inherit; cursor: pointer; }
+  .ctrl .btn:hover, .ctrl .switch:hover { filter: brightness(1.15); }
+
   .screen {
     position: absolute; inset: 0; margin: auto;
     width: min(100vw, calc(100vh * 9 / 16));
@@ -183,6 +198,15 @@
 </style>
 </head>
 <body>
+<div class="ctrl" id="ctrl" data-mode="DEMO">
+  <span class="dot"></span>
+  <span class="state" id="ctrlState">Simulasi</span>
+  <button class="switch" id="modeSwitch" role="switch" aria-checked="true" title="MATI = Live TikTok, NYALA = Simulasi">
+    <span id="swLabel">SIMULASI</span><span class="knob"></span>
+  </button>
+  <button class="btn" id="ctrlLive" title="Isi username & API key TikTok">Sambung TikTok…</button>
+</div>
+
 <div class="screen">
   <section class="card depart">
     <div class="depart-top"><span class="dep">DEPARTURES</span><span class="live">LIVE · <span id="lastCall">5</span> MENIT LAGI</span></div>
@@ -380,8 +404,65 @@
     $('#boomMsg').textContent = (err && (err.stack || err.message)) || String(err);
     b.classList.add('show');
     console.error(err);
+    b.onclick = () => b.classList.remove('show'); // klik untuk menutup setelah masalah selesai
   }
   window.addEventListener('error', (e) => fail(e.error || e.message));
+
+  // ── Kontrol mode: hanya aktif di jendela aplikasi (main.cjs menambahkan ?app=1) ──
+  if (new URLSearchParams(location.search).get('app') === '1') {
+    document.body.classList.add('app');
+    const sw = $('#modeSwitch'), st = $('#ctrlState'), ctrl = $('#ctrl');
+    // Simulasi nyala (aria-checked=true) -> POST /api/mode {demo:true}
+    const setMode = async (demo) => {
+      sw.disabled = true;
+      try {
+        // mode live butuh username: main menulis config dulu, baru server diganti
+        if (!demo) {
+          const state = await fetch('/api/state').then((r) => r.json());
+          const known = !!state.tiktok?.user;
+          if (!known && !window.bp) throw new Error('jendela aplikasi tidak tersedia');
+        }
+        const prep = window.bp ? await window.bp.prepareMode({ demo }) : { demo, user: null };
+        $('#boom').classList.remove('show');
+        const r = await fetch('/api/mode', { method: 'POST', body: JSON.stringify(prep) });
+        const j = await r.json().catch(() => ({}));
+        if (j.needsSettings) {
+          // belum ada username TikTok tersimpan: kembalikan tombol, buka form
+          sw.setAttribute('aria-checked', 'true'); $('#swLabel').textContent = 'SIMULASI';
+          st.textContent = 'Isi username TikTok untuk mode live';
+          sw.disabled = false; window.bp?.openSettings(); return;
+        }
+        if (!r.ok) throw new Error('server menolak (' + r.status + ') ' + (j.error || ''));
+        location.reload(); // muat ulang tampilan dengan mode baru
+      } catch (e) { fail(e); sw.disabled = false; return; }
+    };
+    sw.addEventListener('click', () => {
+      const toDemo = sw.getAttribute('aria-checked') !== 'true';
+      // ubah tampilan segera (optimistis) supaya klik beruntun tidak terabaikan;
+      // nilai asli dikembalikan bila server menolak
+      sw.setAttribute('aria-checked', String(toDemo));
+      $('#swLabel').textContent = toDemo ? 'SIMULASI' : 'LIVE';
+      ctrl.dataset.mode = toDemo ? 'DEMO' : 'LIVE';
+      st.textContent = toDemo ? 'Mengaktifkan simulasi…' : 'Menyambung ke TikTok…';
+      setMode(toDemo);
+    });
+    $('#ctrlLive').addEventListener('click', () => { if (!window.bp) return fail(new Error('jendela aplikasi tidak tersedia')); window.bp.openSettings(); });
+    // tandai saat server menyalakan ulang
+    fetch('/api/state').then((r) => r.json()).then((s) => {
+      ctrl.dataset.mode = s.mode;
+      sw.setAttribute('aria-checked', String(s.mode === 'DEMO'));
+      $('#swLabel').textContent = s.mode === 'DEMO' ? 'SIMULASI' : 'LIVE';
+      st.innerHTML = s.mode === 'DEMO'
+        ? '<b>Simulasi</b> · viewer palsu'
+        : s.mode === 'LIVE' ? '<b>Live TikTok</b>' : '<b>Tidak tersambung</b> · isi username & API key';
+    }).catch(() => {});
+    // poll status koneksi TikTok ringan tiap 4 detik (mode live)
+    setInterval(() => fetch('/api/state').then((r) => r.json()).then((s) => {
+      ctrl.dataset.mode = s.mode;
+      if (s.mode === 'LIVE' && s.tiktok) st.innerHTML = s.tiktok.ok ? `<b>Live TikTok</b> · @${esc(s.tiktok.user || '')}` : `<b>Menyambung…</b>`;
+    }).catch(() => {}), 4000);
+    sw.disabled = false;
+  }
   window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
   function connect() {

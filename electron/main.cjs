@@ -118,6 +118,7 @@ const updaterMenuItems = () => {
 
 // form pengaturan mengirim data lewat IPC ini (lihat electron/preload.cjs)
 const { ipcMain } = require('electron');
+ipcMain.on('bp:open-settings', () => openSettings());
 ipcMain.on('bp:save-settings', (_e, payload) => { saveSettings(payload).catch((e) => logFile('saveSettings ' + ((e && e.stack) || e))); });
 
 if (cfg.signKey) process.env.SIGN_API_KEY = cfg.signKey;
@@ -150,10 +151,14 @@ function createWindow() {
     width: 480, height: 900, minWidth: 360, minHeight: 640,
     backgroundColor: '#1b2333',
     title: 'Boarding Pass LIVE',
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true, nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
   });
   win.setMenuBarVisibility(false);
-  win.loadURL(srv.url);
+  // ?app=1 menyalakan bar kontrol di halaman; OBS memakai URL tanpa parameter ini
+  win.loadURL(srv.url + '/?app=1');
 
   win.webContents.on('did-fail-load', (_e, code, desc, url) => logFile(`did-fail-load ${code} ${desc} ${url}`));
   win.webContents.on('render-process-gone', (_e, d) => { logFile('render-gone ' + JSON.stringify(d)); dialog.showErrorBox('Tampilan berhenti', 'Proses tampilan berhenti. Coba Ctrl+R atau buka ulang aplikasi.'); });
@@ -170,14 +175,31 @@ function createWindow() {
 }
 
 // ── Ganti mode: simulasi <-> live (tanpa edit config manual) ──────────────
+// Server tidak dimatikan (port tetap); sumber data diganti di tempat.
 async function setMode(demo) {
-  if (srv) { await srv.close(); srv = null; }
+  if (!srv) return;
+  const r = await srv.switchMode({ demo, user: cfg.username || null });
+  if (!r.ok) { openSettings(); return; }
   cfg.demo = demo;
   saveCfg();
   logFile(`mode -> ${demo ? 'DEMO' : 'LIVE'}`);
-  await start(Number(cfg.port) || 3000);
-  win?.loadURL(srv.url);
+  buildMenu();
+  win?.webContents.reload();
 }
+
+// Preload memanggil ini tepat sebelum tombol ON/OFF mengirim /api/mode:
+// server memakai username dari config, jadi main harus menulisnya dulu (tanpa ini 409).
+// Mode yang dipilih halaman; server baru dikonfirmasi sesudah config ditulis.
+const pendingMode = { demo: null };
+ipcMain.handle('bp:before-mode', (_e, { demo }) => {
+  // Username TIDAK dihapus: mode live membutuhkannya lagi saat ON dinyalakan.
+  cfg.demo = !!demo;
+  saveCfg();
+  buildMenu();
+  pendingMode.demo = cfg.demo;
+  logFile('tombol mode -> ' + (demo ? 'DEMO' : 'LIVE'));
+  return { demo: cfg.demo, user: cfg.username || null, fromToggle: true };
+});
 
 // ── Form sambung TikTok (username + API key Euler Stream) ─────────────────
 function openSettings() {
@@ -239,6 +261,7 @@ async function saveSettings({ username, signKey, ok }) {
     });
   }
   await setMode(false);
+  win?.webContents.reload();
 }
 
 // ── Menu (dipakai toolbar & shortcut) ─────────────────────────────────────

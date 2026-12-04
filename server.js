@@ -38,6 +38,7 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
     { key: 'bisnis',  min: 1,   label: 'BISNIS',           short: 'BIZ',   icon: '🥂' },
     { key: 'ekonomi', min: 0,   label: 'EKONOMI',          short: 'ECO',   icon: '🧳' },
   ];
+  const isDemo = () => demoMode;
   const tierFor = (diamonds, gifts) => {
     if (diamonds >= 500) return TIERS[0];
     if (diamonds >= 100) return TIERS[1];
@@ -92,7 +93,9 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
     let coins = 0;
     for (const p of players.values()) { counts[p.tier]++; coins += p.coins; }
     return {
-      mode: demo ? 'DEMO' : (user ? 'LIVE' : 'STANDBY'),
+      mode: isDemo() ? 'DEMO' : (user ? 'LIVE' : 'STANDBY'),
+      // status koneksi TikTok untuk bar kontrol di jendela aplikasi
+      tiktok: isDemo() ? null : { ok: !!tiktok.ok, user: user ? String(user).replace(/^@/, '') : '', error: tiktok.ok ? '' : (tiktok.error || 'menghubungkan…') },
       flight: FLIGHT,
       tiers: TIERS,
       counts,
@@ -195,6 +198,25 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
       if (gift > 0) pushGift(addGift({ id, name, avatar, diamond: gift, repeat: 1, price: gift * 100 }), 'Debug', 1);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, player: p }));
+      return;
+    }
+    // Ganti mode dari tombol ON/OFF di jendela aplikasi.
+    //   POST /api/mode {"demo":true|false, "user":"namaakun"}
+    if (url.pathname === '/api/mode' && req.method === 'POST') {
+      const raw = await new Promise((ok) => { let b = ''; req.on('data', (c) => b += c); req.on('end', () => ok(b)); });
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch {}
+      const toDemo = body.demo !== false;
+      // username dari body, jika tidak ada pakai username sesi berjalan
+      const toUser = String(body.user || user || '').replace(/^@/, '') || null;
+      // token CSRF sederhana: hanya izinkan dari origin lokal
+      const origin = req.headers.origin || '';
+      if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        res.writeHead(403); res.end('forbidden'); return;
+      }
+      const r = modeSwitch ? await modeSwitch({ demo: toDemo, user: toUser }) : { ok: false, error: 'server lama' };
+      res.writeHead(r.ok ? 200 : 409, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify(r));
       return;
     }
     if (url.pathname === '/api/shutdown') {
@@ -327,6 +349,9 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
 
   let stopDemo = null;
   let tiktok = { ok: false, error: 'menunggu' };
+  // referensi milik startServer (demo/user bisa berubah saat ganti mode)
+  let modeSwitch = null; // dipakai route /api/mode
+  let demoMode = demo;
 
   // ready: resolve setelah port benar-benar LISTENING / close selesai.
   // Penting untuk app desktop: cek "port kosong" lalu listen harus berurutan.
@@ -336,18 +361,49 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
       server.off('error', bad);
       const p = server.address().port;
       console.log(`[server] http://localhost:${p}`);
-      if (demo) stopDemo = startDemo();
+      if (isDemo()) stopDemo = startDemo();
       else if (user) startTikTok(user).then((r) => { tiktok = r; });
       ok();
     });
   });
   ready.catch((e) => console.error('[server] listen gagal:', e.message));
 
-  return {
+  // Ganti mode TANPA mematikan server/port: sumber data diganti in-place,
+  // state dikosongkan, lalu client reload halaman. (TikTok memakai socket
+  // panjang di HTTPS server, jadi tidak bisa restart server di tengah request.)
+  async function switchMode({ demo: toDemo, user: toUser = user, signKey }) {
+    if (toDemo && !demo) { /* demo tidak butuh username */ }
+    if (!toDemo && !toUser) return { ok: false, needsSettings: true };
+
+    // 1. matikan sumber lama
+    if (stopDemo) { stopDemo(); stopDemo = null; }
+    try { tiktok?.conn?.disconnect?.(); } catch {}
+    tiktok = { ok: false, error: 'menunggu' };
+
+    // 2. kosongkan state (viewer dari sesi lama tidak boleh tersisa)
+    players.clear();
+    for (const k of Object.keys(seatSeq)) seatSeq[k] = 0;
+
+    // 3. nyalakan sumber baru
+    demoMode = !!toDemo;
+    user = toUser || null;
+    if (demoMode) {
+      stopDemo = startDemo();
+      console.log('[server] mode -> DEMO');
+    } else {
+      startTikTok(user).then((r) => { tiktok = r; console.log('[server] mode -> LIVE', r.ok ? 'ok' : r.error); });
+      console.log('[server] mode -> LIVE @' + user);
+    }
+    broadcast({ type: 'snapshot', state: gameState() });
+    return { ok: true, mode: demoMode ? 'DEMO' : 'LIVE' };
+  }
+
+  const api = {
     ready,
     get port() { return server.address()?.port || PORT; },
     get url() { return `http://localhost:${this.port}`; },
     get tiktok() { return tiktok; },
+    switchMode,
     close() {
       return new Promise((ok) => {
         if (stopDemo) stopDemo();
@@ -358,6 +414,8 @@ export function startServer({ port = Number(process.env.PORT || 3000), user = nu
       });
     },
   };
+  modeSwitch = switchMode;
+  return api;
 }
 
 // ─── CLI mode: node server.js --demo | --user @nama | --port 3000 ─────────
