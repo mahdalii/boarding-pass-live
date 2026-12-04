@@ -1,0 +1,73 @@
+{
+  "name": "boarding-pass-live",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "live": "node server.js --user",
+    "app": "node electron/start.cjs",
+    "dist": "electron-builder --win nsis",
+    "dist:dir": "electron-builder --win dir",
+    "test": "node test/tier.test.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "electron-updater": "^6.8.11",
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Boarding Pass LIVE",
+  "version": "1.1.0",
+  "description": "Game boarding pass interaktif untuk TikTok LIVE",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "id.boardingpass.live",
+    "productName": "Boarding Pass LIVE",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "!release/**",
+      "!build/**",
+      "!*.md",
+      "!**/*.map",
+      "server.js",
+      "public/**/*",
+      "electron/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "electronLanguages": [
+        "en-US"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Boarding Pass LIVE",
+      "deleteAppDataOnUninstall": false
+    },
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mahdalii",
+        "repo": "boarding-pass-live"
+      }
+    ]
+  }
+}

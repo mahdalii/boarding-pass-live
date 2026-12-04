@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boarding Pass — Seoul</title>
+<style>
+  :root {
+    --sky: #b9dcef;
+    --sky-2: #86badb;
+    --floor: #f1e5d1;
+    --floor-2: #ddc9a8;
+    --cream: #fff8ec;
+    --ink: #25314a;
+    --ink-soft: #6d7a93;
+    --line: #e6d6bf;
+    --red: #e4574a;
+    --gold: #f2b233;
+    --red-lane: #ef8274;
+    --gold-lane: #f9c24e;
+    --shadow: 0 5px 0 rgba(37,49,74,.07), 0 12px 20px -12px rgba(37,49,74,.45);
+    --font: "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
+    --display: "Fredoka", "Baloo 2", "Nunito", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2333; font-family: var(--font); color: var(--ink); }
+
+  .screen {
+    position: absolute; inset: 0; margin: auto;
+    width: min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: .8em; padding: 1em;
+    background: var(--sky);
+    overflow: hidden;
+    /* 1em = lebar layar / 32 -> papan tetap muat di layar pendek, scene dapat sisa tinggi */
+    font-size: calc(min(100vw, 100vh * 9 / 16) / 32);
+  }
+
+  .card { background: var(--cream); border-radius: .9em; box-shadow: var(--shadow); position: relative; }
+
+  /* ── Departure board ─────────────────────────────────────── */
+  .depart { padding: .5em .75em .6em; }
+  .depart-top { display: flex; justify-content: space-between; align-items: center; font-size: .56em; letter-spacing: .14em; color: var(--ink-soft); font-weight: 800; }
+  .depart-top .live { color: var(--red); display: flex; align-items: center; gap: 5px; }
+  .depart-top .live::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: var(--red); animation: blip 1.4s infinite; }
+  @keyframes blip { 50% { opacity: .2; } }
+  .depart-top .dep { border-bottom: 2px dotted var(--line); padding-bottom: 1px; }
+  .mode-tag { display: inline-block; margin-top: .25em; font-size: .5em; font-weight: 800; letter-spacing: .08em; padding: .1em .6em; border-radius: 99px; }
+  .mode-tag[data-mode="DEMO"] { background: #fff1c9; color: #8a5a00; }
+  .mode-tag[data-mode="LIVE"] { background: #d9f2e8; color: #16694b; }
+  .mode-tag[data-mode="STANDBY"] { background: #fde2df; color: #a52b20; }
+  .dest-row { display: flex; align-items: flex-end; gap: .6em; margin-top: .2em; }
+  .dest { font-family: var(--display); font-weight: 700; letter-spacing: .1em; line-height: .9; display: flex; gap: .07em; }
+  .dest span { background: var(--ink); color: var(--cream); border-radius: .3em; padding: .04em .13em .09em; animation: flip .5s cubic-bezier(.2,.9,.2,1) both; }
+  @keyframes flip { from { transform: rotateX(-90deg); opacity: 0; } }
+  .flight-meta { margin-left: auto; text-align: right; font-size: .62em; font-weight: 800; color: var(--ink-soft); line-height: 1.3; white-space: nowrap; }
+  .flight-meta b { color: var(--ink); font-size: 1.1em; margin-left: 2px; }
+  .pills { display: flex; gap: .3em; justify-content: flex-end; margin-top: .2em; }
+  .pill { background: var(--ink); color: var(--cream); border-radius: .4em; padding: 0 .45em; font-size: 1em; font-weight: 800; white-space: nowrap; }
+  .pill.gold { background: var(--gold); color: #3a2600; }
+
+  .boarded { display: flex; align-items: center; gap: .5em; margin-top: .45em; font-weight: 800; font-size: .7em; }
+  .boarded .num { font-family: var(--display); font-size: 1.25em; color: var(--red); }
+  .boarded .num.free { color: var(--ink-soft); }
+  .track { position: relative; flex: 1; height: .62em; border-radius: 99px; background: #eadbc5; }
+  .track .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--red), var(--gold)); transition: width .8s cubic-bezier(.2,.9,.2,1); }
+  .track .plane { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 1.3em; transition: left .8s cubic-bezier(.2,.9,.2,1); }
+  .prio { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: .1em .9em; margin-top: .35em; font-size: .64em; font-weight: 800; color: var(--ink-soft); }
+  .prio .row { display: flex; align-items: center; gap: .35em; white-space: nowrap; }
+  .prio b { color: var(--ink); font-size: 1.1em; }
+  .prio .total { text-align: right; align-self: center; color: var(--red); font-size: 1.15em; grid-row: span 1; }
+  .prio .group { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .5em; white-space: nowrap; overflow: hidden; }
+  .prio .group i { min-width: 0; }
+  .prio .group i { font-style: normal; display: flex; align-items: center; gap: .3em; }
+
+  /* ── Call banner ─────────────────────────────────────────── */
+  .call { display: flex; align-items: center; gap: .5em; padding: .45em .8em; border-radius: .7em; background: var(--ink); color: var(--cream); font-weight: 800; font-size: .8em; white-space: nowrap; overflow: hidden; }
+  .call .txt { overflow: hidden; text-overflow: ellipsis; }
+  .call b { color: var(--gold); }
+
+  /* ── Scene ───────────────────────────────────────────────── */
+  .scene { position: relative; overflow: hidden; min-height: 0; border-radius: .9em; background: linear-gradient(180deg, var(--sky) 0 30%, var(--sky-2) 30% 47%, var(--floor) 47% 100%); }
+  .scene .window {
+    position: absolute; inset: 0 0 68% 0; opacity: .25;
+    background: repeating-linear-gradient(90deg, transparent 0 52px, #fff 52px 56px), repeating-linear-gradient(0deg, transparent 0 36px, #fff 36px 40px);
+  }
+  .scene .flowers { position: absolute; left: -12%; top: 4%; width: 46%; height: 24%;
+    background: radial-gradient(closest-side at 20% 60%, #f4b8b0 0 60%, transparent 61%), radial-gradient(closest-side at 38% 40%, #f2a097 0 60%, transparent 61%), radial-gradient(closest-side at 56% 65%, #f8d18b 0 60%, transparent 61%), radial-gradient(closest-side at 70% 45%, #e88f86 0 60%, transparent 61%), radial-gradient(closest-side at 30% 30%, #f8d18b 0 55%, transparent 56%); opacity: .9; }
+  .scene .plane { position: absolute; right: -6%; top: 2%; width: 40%; opacity: .9; }
+  .scene .tarmac { position: absolute; left: 0; right: 0; top: 31%; height: 3px; background: repeating-linear-gradient(90deg, #fff 0 14px, transparent 14px 26px); opacity: .55; }
+  .scene .floor {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 60%;
+    background: repeating-linear-gradient(90deg, rgba(37,49,74,.05) 0 1px, transparent 1px 44px), repeating-linear-gradient(0deg, rgba(37,49,74,.04) 0 1px, transparent 1px 34px);
+  }
+  /* lanes are floor decals */
+  .scene .lane-deco { position: absolute; bottom: 2.5%; height: 52%; border-radius: .6em; opacity: .9; }
+  .scene .lane-deco.eco { left: 2%; width: 46%; background: linear-gradient(180deg, rgba(239,130,116,.85), rgba(226,100,90,.9)); }
+  .scene .lane-deco.biz { right: 2%; width: 46%; background: linear-gradient(180deg, rgba(249,194,78,.9), rgba(232,166,44,.95)); }
+  .scene .lane-deco::before { content: ""; position: absolute; inset: 0; border-radius: 10px; background: repeating-linear-gradient(135deg, rgba(255,255,255,.13) 0 10px, transparent 10px 22px); }
+  .scene .lane-title { position: absolute; font-weight: 800; letter-spacing: .14em; font-size: .7em; color: #fff; background: rgba(37,49,74,.55); padding: .15em .6em; border-radius: 99px; z-index: 3; }
+  .scene .lane-title.eco { left: 4%; bottom: 47%; top: auto; }
+  .scene .lane-title.biz { right: 4%; bottom: 47%; top: auto; background: rgba(74,48,0,.6); }
+
+  /* check-in desks */
+  .desks { position: absolute; left: 3%; right: 3%; top: 2%; height: 22%; display: grid; grid-template-columns: 58fr 42fr; gap: 3%; z-index: 2; }
+  .desk { border-radius: 9px 9px 6px 6px; display: grid; place-items: center; color: #fff; font-weight: 800; letter-spacing: .16em; font-size: .78em; box-shadow: inset 0 -5px 0 rgba(0,0,0,.16), var(--shadow); position: relative; }
+  .desk.eco { background: linear-gradient(180deg, #ef7d6f, #e0685a); }
+  .desk.biz { background: linear-gradient(180deg, #f9c24e, #e7a92f); color: #4a3000; }
+  .desk::after { content: "✈"; position: absolute; bottom: 4px; right: 8px; opacity: .25; font-size: 1.4em; }
+  .desk small { display: block; font-size: .78em; letter-spacing: .06em; opacity: .8; }
+
+  /* ── People ───────────────────────────────────────────────── */
+  /* Entourage: pilot (kiri) + kru (kanan) berdiri di koridor antara check-in dan ramp */
+    .staff { position: absolute; left: 4%; top: 29%; display: flex; align-items: flex-end; gap: .25em; z-index: 3; pointer-events: none; }
+  .staff-col { position: relative; display: flex; align-items: flex-end; gap: .25em; }
+  /* kru kabin berjajar di koridor depan meja BUSINESS (pintu masuk lounge) */
+  .staff-crew { position: absolute; right: 4.5%; top: 29%; display: flex; align-items: flex-end; justify-content: flex-end; gap: .25em; z-index: 3; pointer-events: none; }
+  .staff-crew .person { --w: 2.1em; }
+  .staff-crew .more-badge { position: static; margin-left: .2em; }
+  .person { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .person .head { width: var(--w, 2.7em); height: var(--w, 2.7em); border-radius: 50%; overflow: hidden; border: .14em solid #fff; background: #c6cfdc; box-shadow: 0 .12em 0 rgba(0,0,0,.15); }
+  .person .head img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .person .body { flex: 0 0 auto; width: calc(var(--w, 2.7em) * 1.15); height: calc(var(--w, 2.7em) * 1.25); border-radius: 40% 40% 22% 22%; margin-top: -.3em; box-shadow: 0 .12em 0 rgba(0,0,0,.1); position: relative; }
+  .person .body::before, .person .body::after { content: ""; position: absolute; bottom: -.28em; width: 30%; height: 30%; border-radius: .1em; background: #2b2f44; }
+  .person .body::before { left: 8%; } .person .body::after { right: 8%; }
+  .person .cap { position: absolute; top: -.15em; left: 50%; transform: translateX(-50%); font-size: calc(var(--w, 2.7em) * .55); }
+  .person .more-badge { position: absolute; top: -.4em; left: -.6em; font-size: .55em; font-weight: 800; color: #fff; background: rgba(37,49,74,.55); border-radius: 99px; padding: 0 .5em; margin-bottom: .2em; }
+
+  .staff .person { --w: 2.6em; }
+  .person.crew .body { background: linear-gradient(180deg, #46bfae, #37a091); }
+  .person.pilot .body { background: linear-gradient(180deg, #3c6fc9, #2f57a2); }
+  .person.pilot .body::after { content: "✈"; color: #ffe08a; background: none; font-size: 8px; bottom: 30%; }
+
+  /* queue: baris penumpang di ramp. orang baru masuk dari kiri-bawah, yang lama maju satu slot. */
+  .queue, .lounge { position: absolute; bottom: 4%; width: 47%; height: 40%; z-index: 4; display: flex; align-items: flex-end; padding-left: .3em; justify-content: flex-end; gap: .15em; overflow: hidden; }
+  .queue { left: 1.5%; }
+  .queue .person, .lounge .person { --w: 2em; flex: 0 0 auto; }
+  .lane-person { transition: transform .7s cubic-bezier(.25,1,.4,1), opacity .4s; }
+  .queue .person .body { background: linear-gradient(180deg, #7aa6d9, #5d87bd); }
+  .queue .person:nth-child(3n) .body { background: linear-gradient(180deg, #8dbd8f, #6b9f6e); }
+  .queue .person:nth-child(3n+2) .body { background: linear-gradient(180deg, #d7a7c8, #bf86ad); }
+  .queue .person .seat, .lounge .person .seat { font-size: .55em; font-weight: 800; color: #4a3000; margin-top: .15em; }
+  .queue .more { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  @keyframes walkIn { 0% { transform: translate(-250%, 40%) scale(.45); opacity: 0; } 55% { opacity: 1; } 75% { transform: translate(0, -18%) scale(1.04); } 100% { transform: none; } }
+  .lane-person.walk { animation: walkIn .9s cubic-bezier(.3,1.3,.4,1) both; }
+
+  /* business: sit on sofas at right */
+  .lounge { right: 1.5%; }
+  .lounge .sofa { position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: #c99a63; border-radius: .7em .7em .45em .45em; box-shadow: inset 0 -.4em 0 #a87b47; z-index: -1; }
+  .lounge .person .body { background: linear-gradient(180deg, #f6d27a, #e6b446); }
+  .lounge .person .seat { font-size: .52em; font-weight: 800; color: #4a3000; }
+  .more { position: absolute; bottom: -.3em; right: 4%; z-index: 5; font-size: .6em; font-weight: 800; color: #4a3000; }
+
+  .empty-note { position: absolute; left: 4%; bottom: 6%; font-size: .62em; font-weight: 800; letter-spacing: .1em; color: rgba(255,255,255,.7); z-index: 4; }
+
+  /* ── Legend ───────────────────────────────────────────────── */
+  .legend { padding: .45em .7em; display: flex; flex-direction: column; gap: .2em; }
+  .legend .head { display: flex; justify-content: space-between; font-size: .56em; font-weight: 800; letter-spacing: .13em; color: var(--ink-soft); }
+  .legend .head b { color: #b97a12; }
+  .legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .legend li { display: flex; align-items: center; gap: .6em; font-weight: 800; font-size: .64em; padding: .1em .4em; border-radius: .4em; white-space: nowrap; }
+  .legend li .k { flex: 0 0 4.6em; }
+  .legend li .b { padding: 0 .6em; border-radius: 99px; background: var(--ink); color: var(--cream); }
+  .legend li .d { color: var(--ink-soft); font-weight: 700; }
+  .legend li.hit { background: #fff1c9; }
+
+  /* ── Toasts ───────────────────────────────────────────────── */
+  .feed { position: absolute; left: 12px; right: 12px; bottom: 55%; z-index: 20; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .toast { align-self: center; max-width: 94%; display: flex; align-items: center; gap: 6px; background: var(--cream); border-radius: 99px; padding: 3px 12px 3px 3px; box-shadow: var(--shadow); font-weight: 800; font-size: .68em; animation: pop .35s cubic-bezier(.2,1.6,.4,1) both; white-space: nowrap; }
+  .toast.promoted { background: #fff1c9; }
+  .toast .head { width: 1.9em; height: 1.9em; border-radius: 50%; overflow: hidden; background: #c6cfdc; flex: 0 0 auto; display: grid; place-items: center; color: #fff; font-size: .9em; }
+  .toast .head img { width: 100%; height: 100%; object-fit: cover; }
+  .toast b { color: var(--red); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  /* error state */
+  .boom { position: absolute; inset: 20%; background: #2b3347; color: #fff; border-radius: 12px; padding: 14px; font-family: var(--font); font-size: .7em; z-index: 50; display: none; }
+  .boom.show { display: block; }
+  .boom h3 { margin: 0 0 6px; color: #ffb3aa; }
+  .boom pre { white-space: pre-wrap; font-size: .9em; color: #c9d1e0; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <section class="card depart">
+    <div class="depart-top"><span class="dep">DEPARTURES</span><span class="live">LIVE · <span id="lastCall">5</span> MENIT LAGI</span></div>
+    <div class="mode-tag" id="modeTag" hidden></div>
+    <div class="dest-row">
+      <div class="dest" id="dest"></div>
+      <div class="flight-meta">FLIGHT<b id="flight">SL 753</b><br>GATE<b id="gate">A8</b>
+        <div class="pills"><span class="pill">BOARDING</span><span class="pill gold" id="seatCount">0/50</span></div>
+      </div>
+    </div>
+    <div class="boarded"><span>BOARDED</span><span class="num" id="boarded">0</span><span class="num free" id="cap">/50</span>
+      <div class="track"><i class="fill" id="fill"></i><span class="plane" id="plane">✈</span></div>
+    </div>
+    <div class="prio">
+      <div class="row"><span>👑</span> PRIORITY <b id="pb">0</b></div><div class="total" id="totalCoins">0 coin</div>
+      <div class="group"><i><span>🍾</span> BISNIS <b id="lc">0</b></i><i><span>🍹</span> KRU <b id="kc">0</b></i><i><span>✈</span> PILOT <b id="pc">0</b></i></div>
+      <div></div>
+    </div>
+  </section>
+
+  <div class="call"><span>🔔</span><span class="txt">FINAL CALL · flight <b id="callFlight">SL 753</b> to <b id="callDest">SEOUL</b> · gate <b id="callGate">A8</b></span></div>
+
+  <section class="scene">
+    <div class="window"></div>
+    <div class="flowers"></div>
+    <div class="plane">
+      <svg viewBox="0 0 300 110"><path d="M18 62 C40 44 98 36 150 36 C210 36 262 42 286 54 C292 57 290 66 282 68 L214 74 C160 82 90 82 40 74 C22 71 10 68 18 62 Z" fill="#fff" stroke="#cfd8e4" stroke-width="2"/><path d="M96 40 L72 8 L88 6 L128 34 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M206 40 L230 12 L246 14 L226 42 Z" fill="#eef2f7" stroke="#cfd8e4" stroke-width="2"/><path d="M22 60 C60 50 120 46 200 48" stroke="#e4574a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 66 C60 58 120 56 190 58" stroke="#3d6fc4" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="262" cy="52" r="4" fill="#25314a"/><circle cx="170" cy="48" r="3" fill="#25314a"/><circle cx="130" cy="48" r="3" fill="#25314a"/></svg>
+    </div>
+    <div class="tarmac"></div>
+    <div class="floor"></div>
+    <div class="lane-deco eco"></div>
+    <div class="lane-deco biz"></div>
+    <div class="lane-title eco">ECONOMY</div>
+    <div class="lane-title biz">BUSINESS</div>
+
+    <div class="desks">
+      <div class="desk eco">ECONOMY<small>CHECK-IN</small></div>
+      <div class="desk biz">BUSINESS<small>LOUNGE</small></div>
+    </div>
+
+    <div class="staff" id="staffLeft"></div>
+    <div class="staff-crew" id="staffDesk"></div>
+
+    <div class="queue" id="queue"></div>
+    <div class="empty-note" id="emptyNote">MENUNGGU PENUMPANG…</div>
+    <div class="lounge" id="lounge">
+      <div class="sofa"></div>
+    </div>
+  </section>
+
+  <section class="card legend">
+    <div class="head"><span>UPGRADE KELAS</span><b>GIFT UNTUK CHECK-IN</b></div>
+    <ul>
+      <li data-tier="bisnis"><span class="k">BISNIS</span><span class="b">1+ gift</span><span class="d">menuju lounge</span></li>
+      <li data-tier="crew"><span class="k">KRU KABIN</span><span class="b">100+ coin</span><span class="d">jadi pramugari/ra</span></li>
+      <li data-tier="pilot"><span class="k">PILOT</span><span class="b">500+ coin</span><span class="d">duduk di kokpit</span></li>
+    </ul>
+  </section>
+
+  <div class="feed" id="feed"></div>
+  <div class="boom" id="boom"><h3>Ada yang salah</h3><pre id="boomMsg"></pre></div>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MAX_Q = 10, MAX_LOUNGE = 8, MAX_STAFF = 3;
+
+  // avatar: URL TikTok lewat proxy server (CDN TikTok menolak hotlink/Referer asing)
+  const avatarSrc = (p) => p && p.avatar ? '/avatar?u=' + encodeURIComponent(p.avatar) : '';
+  function head(p) {
+    const src = avatarSrc(p);
+    if (!src) return `<div class="head"><img alt=""></div>`;
+    return `<div class="head"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.style.background='#7b8aa3'"></div>`;
+  }
+  function person(p, cls = '') {
+    return `<div class="person ${cls}" title="${esc(p.name)}">${head(p)}<div class="body"></div></div>`;
+  }
+  // render list once by id; orang yang baru pertama kali muncul mendapat class "walk"
+  const seen = new Set();
+  function paintLane(el, list, extra) {
+    if (!el.querySelector('.more')) el.insertAdjacentHTML('beforeend', '<div class="more"></div>');
+    const m = el.querySelector('.more');
+    const keep = new Set(list.map(p => p.key || p.id));
+    for (const n of [...el.children]) if (n.dataset.id && !keep.has(n.dataset.id)) n.remove();
+
+    const width = el.clientWidth;
+    // lebar 1 orang (zoom 1) diukur sekali dari elemen nyata, termasuk gap
+    if (!el.__pp) {
+      const probe = document.createElement('div');
+      probe.className = 'person lane-person';
+      probe.innerHTML = '<div class="head"></div><div class="body"></div>';
+      el.append(probe);
+      const g = parseFloat(getComputedStyle(el).columnGap) || 0;
+      el.__pp = probe.getBoundingClientRect().width + g;
+      probe.remove();
+    }
+    const perPerson = el.__pp;
+    let k = Math.min(1, (width - 10) / (Math.max(1, list.length) * perPerson));
+    let visible = list;
+    if (k < .85) { // terlalu ramai: tampilkan orang terbaru dengan ukuran min, sisa ringkas di +N
+      k = .85;
+      const fit = Math.max(1, Math.floor((width - 10) / (perPerson * k)) - 1);
+      visible = list.slice(-fit);
+    }
+    // urutan visual: yang duluan di belakang (kiri), yang baru di depan (kanan)
+    const shown = [...visible].reverse();
+    for (const [i, p] of shown.entries()) {
+      let n = el.querySelector(`[data-id="${CSS.escape(p.key || p.id)}"]`);
+      if (!n) {
+        n = document.createElement('div');
+        n.dataset.id = p.key || p.id;
+        n.innerHTML = `${head(p)}<div class="body"></div><div class="seat"></div>`;
+      }
+      n.style.zIndex = 20 - i;
+      n.style.zoom = k.toFixed(3);
+      n.className = 'person lane-person' + (seen.has(p.key || p.id) ? '' : ' walk');
+      seen.add(p.key || p.id);
+      n.querySelector('.seat').textContent = p.seat || '—';
+      n.title = `${p.name} · ${p.seat || '—'}`;
+      el.append(n);
+    }
+    const hidden = Math.max(0, list.length - visible.length) + Math.max(0, extra || 0);
+    m.textContent = hidden ? '+' + hidden : '';
+    m.style.display = hidden ? '' : 'none';
+  }
+  function staffPerson(p, cls) {
+    return `<div class="person ${cls}" title="${esc(p.name)} · ${p.coins} coin"><span class="cap">${cls === 'pilot' ? '✈' : '🍹'}</span>${head(p)}<div class="body"></div></div>`;
+  }
+
+  let state = null;
+
+  function render(st) {
+    state = st;
+    const { flight, counts, boarded, totalCoins } = st;
+
+    // label mode: DEMO = viewer palsu, LIVE = TikTok asli, STANDBY = tidak tersambung
+    const tag = $('#modeTag');
+    const modeLabel = { DEMO: 'MODE SIMULASI · VIEWER PALSU', LIVE: 'LIVE TIKTOK', STANDBY: 'TIDAK TERSAMBUNG' }[st.mode];
+    if (modeLabel) { tag.textContent = modeLabel; tag.dataset.mode = st.mode; tag.hidden = false; }
+
+    const dest = $('#dest');
+    if (dest.dataset.dest !== flight.dest) {
+      dest.dataset.dest = flight.dest;
+      dest.innerHTML = flight.dest.split('').map(c => `<span>${esc(c)}</span>`).join('');
+    }
+    $('#flight').textContent = flight.code; $('#gate').textContent = flight.gate;
+    $('#callFlight').textContent = flight.code; $('#callDest').textContent = flight.dest; $('#callGate').textContent = flight.gate;
+    $('#boarded').textContent = boarded; $('#cap').textContent = '/' + flight.cap;
+    $('#seatCount').textContent = boarded + '/' + flight.cap;
+    const pct = Math.min(100, (boarded / flight.cap) * 100);
+    $('#fill').style.width = pct + '%'; $('#plane').style.left = pct + '%';
+    $('#pb').textContent = counts.pilot + counts.crew + counts.bisnis;
+    $('#lc').textContent = counts.bisnis; $('#kc').textContent = counts.crew; $('#pc').textContent = counts.pilot;
+    $('#totalCoins').textContent = totalCoins.toLocaleString('id-ID') + ' coin';
+
+    const by = { pilot: [], crew: [], bisnis: [], ekonomi: [] };
+    for (const p of st.players) (by[p.tier] || by.ekonomi).push(p);
+
+    // staf: pilot berjajar di koridor ekonomi (kokpit), kru di koridor business. tertinggi dulu.
+    const pilots = [...by.pilot].sort((a, b) => b.coins - a.coins);
+    const crew = [...by.crew].sort((a, b) => b.coins - a.coins);
+    const staffCol = (list, cls) => list.slice(0, MAX_STAFF).map(p => staffPerson(p, cls)).join('')
+      + (list.length > MAX_STAFF ? `<span class="more-badge">+${list.length - MAX_STAFF}</span>` : '');
+    $('#staffLeft').innerHTML = staffCol(pilots, 'pilot');
+    $('#staffDesk').innerHTML = staffCol(crew, 'crew');
+
+    // antrean ekonomi: baris orang di depan meja, yang join duluan di depan.
+    const eco = [...by.ekonomi].sort((a, b) => a.joinedAt - b.joinedAt).slice(-MAX_Q);
+    // bisnis: tunggu di depan lounge, urut coin tertinggi paling depan.
+    const biz = [...by.bisnis].sort((a, b) => b.coins - a.coins).slice(0, MAX_LOUNGE);
+    paintLane($('#queue'), eco, by.ekonomi.length - MAX_Q);
+    paintLane($('#lounge'), biz, by.bisnis.length - MAX_LOUNGE);
+    $('#emptyNote').style.display = eco.length ? 'none' : 'grid';
+
+    for (const li of $$('.legend li')) li.classList.toggle('hit', counts[li.dataset.tier] > 0);
+    // ukuran huruf tujuan menyesuaikan lebar
+    $('#dest').style.fontSize = 'clamp(1.1em,' + (Math.min(16, 92 / Math.max(flight.dest.length, 3))) + 'vmin, 2.4em)';
+  }
+
+  function toast(html, promoted) {
+    const feed = $('#feed');
+    const d = document.createElement('div');
+    d.className = 'toast' + (promoted ? ' promoted' : '');
+    d.innerHTML = html;
+    feed.appendChild(d);
+    while (feed.children.length > 3) feed.firstChild.remove();
+    setTimeout(() => d.remove(), 6000);
+  }
+
+  function fail(err) {
+    const b = $('#boom');
+    $('#boomMsg').textContent = (err && (err.stack || err.message)) || String(err);
+    b.classList.add('show');
+    console.error(err);
+  }
+  window.addEventListener('error', (e) => fail(e.error || e.message));
+  window.addEventListener('unhandledrejection', (e) => fail(e.reason));
+
+  function connect() {
+    let ws;
+    try {
+      ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    } catch (e) { fail(e); return; }
+    ws.onmessage = (ev) => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.type === 'snapshot') return render(m.state);
+        if (m.type === 'join') {
+          const p = m.player;
+          toast(`${head(p)}<span><b>CHECK-IN</b> ${esc(p.name)} · ${esc(m.tier.label)}</span>`);
+          return;
+        }
+        if (m.type === 'gift') {
+          const p = m.player;
+          toast(m.promoted
+            ? `${head(p)}<span>🎉 ${esc(p.name)} naik ke <b>${esc(m.tier.label)}</b> · ${p.coins} coin</span>`
+            : `${head(p)}<span>${esc(m.giftName)} ×${m.repeat || 1} · ${esc(p.name)} · <b>${p.coins}</b> coin</span>`, m.promoted);
+          return;
+        }
+      } catch (e) { fail(e); }
+    };
+    ws.onclose = () => setTimeout(connect, 1500); // auto reconnect saat app/OBS restart
+    ws.onerror = () => {};
+  }
+
+  fetch('/api/state').then(r => r.json()).then(render).catch(fail);
+  connect();
+  setInterval(() => { $('#lastCall').textContent = Math.max(1, 6 - Math.floor(new Date().getSeconds() / 10)); }, 1000);
+})();
+</script>
+</body>
+</html>
