@@ -48,7 +48,18 @@ Semua dihitung **kumulatif per sesi** (tier tertinggi dipegang, tidak bisa turun
 
 Coin di papan = nilai rupiah TikTok (diamond × 100).
 
-## 4. Cari bug saat bermain
+## 4. Pembaruan otomatis
+
+Aplikasi **mengecek pembaruan sendiri** saat dibuka (lalu tiap 3 jam) ke:
+`https://github.com/mahdalii/boarding-pass-live/releases`
+
+- Update ditemukan → diunduh otomatis di latar belakang (progress di taskbar).
+- Selesai → muncul tanya **"Restart sekarang"**; kalau pilih "Nanti", dipasang otomatis saat aplikasi ditutup.
+- Menu **Aplikasi → Cek pembaruan sekarang** untuk cek manual; status (versi berjalan, saat mengunduh, siap restart) terlihat di menu itu juga.
+
+> Auto-update hanya bekerja saat aplikasi sudah di-install lewat installer. Versi folder (portable) tidak memperbarui diri.
+
+## 5. Cari bug saat bermain
 
 | Alat | Cara buka | Untuk |
 |---|---|---|
@@ -61,20 +72,37 @@ Coin di papan = nilai rupiah TikTok (diamond × 100).
 
 Kalau aplikasi tidak bisa dibuka: buka log, kirim 20 baris terakhir `app.log`.
 
-## 5. Kalau ada masalah
+## 6. Kalau ada masalah
 
 - **Layar kosong / hitam** → `F5`. Masih kosong → menu **Cari bug → DevTools**, lihat tab Console.
 - **Avatar tidak muncul** → jaringan memblokir `tiktokcdn.com` / `randomuser.me`. Overlay merah / console akan menunjukkan status `/avatar`.
 - **Port 3000 dipakai OBS** → aplikasi otomatis pindah port; pakai link terbaru dari menu.
 - **Aplikasi terbuka dua kali** → yang kedua otomatis fokus ke jendela yang sudah ada.
 
-## 6. Build ulang installer (developer)
+## 7. Build & rilis (developer)
 
 ```bash
 npm install
 npm run app        # jalankan versi dev (electron)
 npm run dist       # hasilkan release/Boarding Pass LIVE Setup <versi>.exe
 ```
+
+### Rilis baru (supaya auto-update jalan)
+
+1. Naikkan versi di `package.json` (wajib lebih tinggi, mis. `1.1.2`).
+2. Build + upload otomatis ke GitHub Releases:
+   ```bash
+   GH_TOKEN=$(gh auth token) npm run dist -- --publish always
+   ```
+   Ini ter-upload sebagai **draft**.
+3. Tambahkan `latest.yml` (yang dibaca updater) lalu publikasikan:
+   ```bash
+   gh release upload v<versi> release/latest.yml --clobber
+   gh release edit v<versi> --draft=false --title "Boarding Pass LIVE <versi>"
+   ```
+4. Pastikan nama asset = `Boarding-Pass-LIVE-Setup-<versi>.exe` (tanpa spasi). Kalau berubah, upload ulang dengan nama itu.
+
+Repo: https://github.com/mahdalii/boarding-pass-live (publik).
 
 Variabel shell di Windows kadang membawa `ELECTRON_RUN_AS_NODE=1` (mis. dari terminal lain). Aplikasi yang sudah di-package tidak terpengaruh; launcher dev `electron/start.cjs` sudah menghapusnya otomatis.
 
